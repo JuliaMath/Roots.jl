@@ -362,6 +362,17 @@ end
             @test g.cnt <= 60
         end
     end
+
+    # convergence must use f(a), not the scaled value used to interpolate
+    fn_ = x -> 1 - (1 - x)^6 - 0.99
+    Ms = [
+        [FalsePosition(i) for i in 1:12]...,
+        [Roots.RegulaFalsi(m) for m in Roots._regula_falsi_names]...,
+    ]
+    for M in Ms
+        x0_ = find_zero(fn_, (0.2, 1.0), M; atol=1e-3, xatol=1e-6)
+        @test abs(fn_(x0_)) <= 1e-3
+    end
 end
 
 @testset "Bracketing edge cases" begin
