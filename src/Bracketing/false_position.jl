@@ -64,8 +64,7 @@ function update_state(
     end
     b, fb = x, fx
 
-    o = _set(o, (b, fb), (a, fa))
-    @reset o.f̂xn0 = f̂a
+    o = RegulaFalsiState(b, a, fb, fa, f̂a)
 
     return (o, false)
 end

@@ -88,7 +88,8 @@ function init_state(
     RegulaFalsiState(c, a, fc, fa, fa)
 end
 
-# e.g. f returns an Int at one end of the bracket and a Float64 at the other
+# promote mixed types (e.g. f is an Int at one end, a Float64 at the other), else these fall
+# through to the generic bracketing `init_state`, which builds a plain `UnivariateZeroState`
 init_state(M::AbstractRegulaFalsiMethod, F, x₀, x₁, fx₀, fx₁) =
     init_state(M, F, promote(x₀, x₁)..., promote(fx₀, fx₁)...)
 
@@ -140,11 +141,10 @@ function update_state(
 
         xₙ, fxₙ = xₙ₋₁, fxₙ₋₁
         f̂xₙ = γ * f̂xₙ₋₁
-        iszero(f̂xₙ) && (f̂xₙ = f̂xₙ₋₁/2) # Some engineering to avoid early termination by f̂(xₙ) == 0.0
+        iszero(f̂xₙ) && (f̂xₙ = f̂xₙ₋₁/2) # with a zero scale the next step would bisect; halve instead
     end
 
-    o = _set(o, (xₙ₊₁, f̂xₙ₊₁), (xₙ, fxₙ))
-    @reset o.f̂xn0 = f̂xₙ
+    o = RegulaFalsiState(xₙ₊₁, xₙ, f̂xₙ₊₁, fxₙ, f̂xₙ)
 
     return (o, false)
 end
