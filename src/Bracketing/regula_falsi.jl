@@ -56,6 +56,16 @@ Fᵧ(::RegulaFalsi{:AB_GIll01}, ξ::T, ζ::T) where {T}     = max(one(T) - ξ, o
 Fᵧ(::RegulaFalsi{:Ford3}, ξ::T, ζ::T) where {T}         = (one(T) - ξ + ζ) / (one(T) - ζ)
 Fᵧ(::RegulaFalsi{:Ford4}, ξ::T, ζ::T) where {T}         = one(T) - ξ + ζ
 
+# State for the regula falsi methods. `fxn0` is `f(xn0)`, which the convergence checks and the
+# choice of answer rely on; `f̂xn0` is the scaled value that the next interpolation uses.
+struct RegulaFalsiState{T,S} <: AbstractUnivariateZeroState{T,S}
+    xn1::T
+    xn0::T
+    fxn1::S
+    fxn0::S
+    f̂xn0::S
+end
+
 # take one step so the :right/:left is set up
 function init_state(
     M::AbstractRegulaFalsiMethod,
@@ -75,8 +85,12 @@ function init_state(
     else
         a, fa = x₁, fx₁
     end
-    UnivariateZeroState(c, a, fc, fa)
+    RegulaFalsiState(c, a, fc, fa, fa)
 end
+
+# e.g. f returns an Int at one end of the bracket and a Float64 at the other
+init_state(M::AbstractRegulaFalsiMethod, F, x₀, x₁, fx₀, fx₁) =
+    init_state(M, F, promote(x₀, x₁)..., promote(fx₀, fx₁)...)
 
 initial_fncalls(M::AbstractRegulaFalsiMethod) = 3
 
@@ -96,12 +110,13 @@ end
 function update_state(
     M::RegulaFalsi,
     fs,
-    o::AbstractUnivariateZeroState{T,S},
+    o::RegulaFalsiState{T,S},
     options,
     l=NullTracks(),
 ) where {T,S}
     xₙ₋₁::T, xₙ::T = o.xn0, o.xn1
-    f̂xₙ₋₁::S, f̂xₙ::S = o.fxn0, o.fxn1
+    fxₙ₋₁::S, fxₙ::S = o.fxn0, o.fxn1
+    f̂xₙ₋₁::S, f̂xₙ::S = o.f̂xn0, o.fxn1
 
     c::T = (xₙ₋₁ * f̂xₙ - xₙ * f̂xₙ₋₁) / (f̂xₙ - f̂xₙ₋₁)
 
@@ -123,12 +138,13 @@ function update_state(
         γ::S = Fᵧ(M, ξ, ζ)
         γ = max(zero(ξ), min(one(ξ), γ))
 
-        xₙ = xₙ₋₁
+        xₙ, fxₙ = xₙ₋₁, fxₙ₋₁
         f̂xₙ = γ * f̂xₙ₋₁
         iszero(f̂xₙ) && (f̂xₙ = f̂xₙ₋₁/2) # Some engineering to avoid early termination by f̂(xₙ) == 0.0
     end
 
-    o = _set(o, (xₙ₊₁, f̂xₙ₊₁), (xₙ, f̂xₙ))
+    o = _set(o, (xₙ₊₁, f̂xₙ₊₁), (xₙ, fxₙ))
+    @reset o.f̂xn0 = f̂xₙ
 
     return (o, false)
 end

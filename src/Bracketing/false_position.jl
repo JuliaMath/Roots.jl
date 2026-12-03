@@ -40,13 +40,14 @@ FalsePosition(x=:anderson_bjork) = FalsePosition{x}()
 function update_state(
     method::FalsePosition,
     fs,
-    o::AbstractUnivariateZeroState{T,S},
+    o::RegulaFalsiState{T,S},
     options,
     l=NullTracks(),
 ) where {T,S}
     a, b = o.xn0, o.xn1
     fa, fb = o.fxn0, o.fxn1
-    lambda = fb / (fb - fa)
+    f̂a = o.f̂xn0 # scaled f(a), used only to interpolate
+    lambda = fb / (fb - f̂a)
 
     ϵ = √eps(T) * abs(b-a) # some engineering to avoid short moves; still fails on some
     ϵ ≤ lambda ≤ 1 - ϵ || (lambda = 1 / 2)
@@ -57,13 +58,14 @@ function update_state(
     iszero(fx) && return (_set(o, (x, fx)), true)
 
     if sign(fx) * sign(fb) < 0
-        a, fa = b, fb
+        a, fa, f̂a = b, fb, fb
     else
-        fa = galdino_reduction(method, fa, fb, fx)
+        f̂a = galdino_reduction(method, f̂a, fb, fx)
     end
     b, fb = x, fx
 
     o = _set(o, (b, fb), (a, fa))
+    @reset o.f̂xn0 = f̂a
 
     return (o, false)
 end
