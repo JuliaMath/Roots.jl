@@ -453,4 +453,16 @@ end
     m = run_tests(Roots.a42)
     VERSION >= v"1.6" && @test isempty(m.failures)
     @test m.evalcount <= 3000 # paper says 2884, this has 2877
+
+    # ITP: step rounded to an endpoint of a wide bracket
+    let y = 1.990066234815331
+        x = find_zero(x -> 1e5 * min(x, 1000.0) - y, (0.0, 2000.0), Roots.ITP())
+        @test x ≈ y / 1e5 rtol = 4eps()
+    end
+
+    # ITP: zero much smaller than the initial bracket needs more than 60 steps
+    for y in (0.01, 0.02521155961431425)
+        x = find_zero(x -> (x / 100)^0.2 - y, (0.0, 1e9), Roots.ITP())
+        @test x ≈ 100 * y^5 rtol = 1e-14
+    end
 end
