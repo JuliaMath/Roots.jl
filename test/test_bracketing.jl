@@ -465,4 +465,9 @@ end
         x = find_zero(x -> (x / 100)^0.2 - y, (0.0, 1e9), Roots.ITP())
         @test x ≈ 100 * y^5 rtol = 1e-14
     end
+
+    # ITP: stops at adjacent floating-point numbers if the tolerances are smaller than their distance
+    let x = find_zero(x -> x^2 - 2, (1.0, 2.0), Roots.ITP(); xatol=1e-30, xrtol=0.0)
+        @test x ≈ sqrt(2) rtol = eps()
+    end
 end
