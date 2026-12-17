@@ -49,6 +49,18 @@ struct ITPState{T,S,R} <: AbstractUnivariateZeroState{T,S}
     d::T
 end
 
+# As for other bracketing methods, but with a higher limit on the number of steps: like the bisection
+# method, ITP can need more than 60 steps if the zero is much smaller than the initial bracket
+function default_tolerances(::ITP, ::AbstractUnivariateZeroState{T,S}) where {T,S}
+    xatol = eps(one(real(T)))^3 * oneunit(real(T))
+    xrtol = eps(one(real(T)))  # unitless
+    atol = zero(oneunit(real(S)))
+    rtol = zero(one(real(S)))
+    maxiters = 1000
+    strict = false
+    (xatol, xrtol, atol, rtol, maxiters, strict)
+end
+
 function init_state(M::ITP, F, x₀, x₁, fx₀, fx₁)
     if x₀ > x₁
         x₀, x₁, fx₀, fx₁ = x₁, x₀, fx₁, fx₀
@@ -94,9 +106,12 @@ function update_state(M::ITP, F, o::ITPState{T,S,R}, options, l=NullTracks()) wh
     c::T = xᵢₜₚ = abs(xₜ - x₁₂) ≤ r ? xₜ : x₁₂ - σ * r
 
     if !(a < c < b)
-        nextfloat(a) ≥ b &&
+        if nextfloat(a) ≥ b
             log_message(l, "Algorithm stopped narrowing bracketing interval")
-        return (o, true)
+            return (o, true)
+        end
+        # `c` was rounded to an endpoint of a bracket that can still be narrowed
+        c = clamp(c, nextfloat(a), prevfloat(b))
     end
 
     fc::S = F(c)
