@@ -471,3 +471,42 @@ end
         @test x ≈ sqrt(2) rtol = eps()
     end
 end
+
+@testset "ModAB" begin
+    evals(f, ab; kwargs...) = begin
+        g = Cnt(f)
+        x = find_zero(g, ab, Roots.ModAB(); kwargs...)
+        x, g.cnt
+    end
+
+    # secant step rounded to an endpoint should not be evaluated again (#567)
+    for y in exp10.(range(-1, 20, length=2000))
+        x₀ = 10 * log1p(10y)
+        x, n = evals(x -> 0.1 * expm1(0.1 * x) - y, (0.9x₀, 1.2x₀); atol=0.0, rtol=0.0)
+        @test x ≈ x₀ rtol = 1e-12
+        @test n <= 20
+    end
+
+    # fast convergence is not interrupted by a switch to bisection
+    for n in func15.params
+        @test last(evals(x -> func15.val(n, x), Tuple(func15.bracket(n)))) <= 45
+    end
+
+    # bounded number of steps for difficult problems
+    for (f, ab) in (
+        (x -> sign(x - eps(0.0)), (-Inf, Inf)),
+        (x -> sign(x - pi), (-Inf, Inf)),
+        (x -> x < 1e-300 ? -1.0 : 1.0, (0.0, 1.0)),
+    )
+        x, n = evals(f, ab)
+        @test f(prevfloat(x, 2)) * f(nextfloat(x, 2)) <= 0
+        @test n <= 52 + 64 + 4
+    end
+
+    # other number types
+    for T in (Float16, Float32, BigFloat)
+        x = @inferred find_zero(x -> x^2 - 2, (T(1), T(2)), Roots.ModAB())
+        @test x isa T
+        @test abs(x^2 - 2) <= 8eps(T)
+    end
+end
