@@ -466,6 +466,22 @@ end
         @test x ≈ 100 * y^5 rtol = 1e-14
     end
 
+    # ITP: default κ₁ is scaled by the width of the initial bracket (#566)
+    for λ in (2.0^-20, 1.0, 2.0^20)
+        g = Cnt(x -> (x / λ)^3 - 2)
+        x = find_zero(g, (λ, 2λ), Roots.ITP())
+        h = Cnt(x -> x^3 - 2)
+        x₁ = find_zero(h, (1.0, 2.0), Roots.ITP())
+        @test x == λ * x₁ && g.cnt == h.cnt
+        @test x == find_zero(g, (λ, 2λ), Roots.ITP(; κ₁=0.2 / λ))
+    end
+    let g = Cnt(x -> 0.01 * x - 0.7)
+        @test find_zero(g, (0.0, 1e4), Roots.ITP()) ≈ 70
+        @test g.cnt <= 12
+    end
+    @test Roots.ITP(; κ₁=0.2).κ₁ == 0.2 # no scaling if specified
+    @test_throws ArgumentError Roots.ITP(; κ₁=-1)
+
     # ITP: stops at adjacent floating-point numbers if the tolerances are smaller than their distance
     let x = find_zero(x -> x^2 - 2, (1.0, 2.0), Roots.ITP(); xatol=1e-30, xrtol=0.0)
         @test x ≈ sqrt(2) rtol = eps()
