@@ -1,5 +1,5 @@
 """
-    Roots.ITP(;[κ₁=0.2, κ₂=2, n₀=1])
+    Roots.ITP(;[κ₁=nothing, κ₂=2, n₀=20])
 
 Use the [ITP](https://en.wikipedia.org/wiki/ITP_method) bracketing
 method.  This method claims it "is the first root-finding algorithm
@@ -9,10 +9,20 @@ method."
 
 The values `κ₁`, `κ₂`, and `n₀` are tuning parameters.
 
-The
+By default, `κ₁` is scaled by the width of the initial bracket,
+`[a,b]`, so that the steps do not depend on the units of `x`: the
 [suggested](https://docs.rs/kurbo/0.8.1/kurbo/common/fn.solve_itp.html)
-value of `κ₁` is `0.2/(b-a)`, but the default here is `0.2`. The value
-of `κ₂` is `2`, and the default value of `n₀` is `1`.
+value of `0.2/(b-a)` is used when `κ₂` is `2`, its default, and
+`0.2/(b-a)^(κ₂-1)` in general. If a number is specified for `κ₁`, it is
+used without scaling.
+
+The default value of `n₀` is `20`. Larger values allow more
+interpolation steps before bisection steps are forced, but also allow
+up to `n₀` steps more than bisection would need.
+
+The defaults were chosen by comparing function evaluations over the
+problems in the package's `test/test_bracketing.jl` file. They may be
+adjusted should a broader set of problems suggest better values.
 
 ## Note:
 
@@ -26,26 +36,35 @@ struct ITP{T,S} <: AbstractNonStrictBracketingMethod
     κ₂::S
     n₀::Int
     function ITP(κ₁::T′, κ₂::S, n₀::Int) where {T′,S}
-        0 ≤ κ₁ < Inf || throw(ArgumentError("κ₁ must be between 0 and ∞"))
+        κ₁ === nothing ||
+            0 ≤ κ₁ < Inf || throw(ArgumentError("κ₁ must be between 0 and ∞"))
         1 ≤ κ₂ < (3 + √5) / 2 ||
             throw(ArgumentError("κ₂ must be between 1 and 1 plus the golden ratio"))
         0 < n₀ < Inf || throw(ArgumentError("n₀ must be between 0 and ∞"))
-        T = float(T′)
+        κ = κ₁ === nothing ? nothing : float(κ₁)
 
         ## κ₂ == 2 || throw(ArgumentError("κ₂ is hardcoded to be 2"))
 
-        new{T,S}(float(κ₁), κ₂, n₀)
+        new{typeof(κ),S}(κ, κ₂, n₀)
     end
 end
-ITP(; κ₁=0.2, κ₂=2, n₀=1) = ITP(κ₁, κ₂, n₀)
+ITP(; κ₁=nothing, κ₂=2, n₀=20) = ITP(κ₁, κ₂, n₀)
 
-struct ITPState{T,S,R} <: AbstractUnivariateZeroState{T,S}
+# default for κ₁ is scaled by width of the initial bracket
+_itp_κ₁(M::ITP, a, b) = M.κ₁
+function _itp_κ₁(M::ITP{Nothing}, a, b)
+    Δ = float(_unitless(b - a))
+    return one(Δ) / 5 / Δ^(M.κ₂ - 1)
+end
+
+struct ITPState{T,S,R,K} <: AbstractUnivariateZeroState{T,S}
     xn1::T
     xn0::T
     fxn1::S
     fxn0::S
     j::Int
     ϵ2n₁₂::R
+    κ₁::K
     d::T
 end
 
@@ -68,22 +87,23 @@ function init_state(M::ITP, F, x₀, x₁, fx₀, fx₁)
 
     ## we compute this once the options and initial state are known
     ϵ2n₁₂ = zero(float(x₁) / x₁) # ϵ*2^(ceil(Int, log2((b-a)/(2*ϵ))) + n₀)
+    κ₁ = _itp_κ₁(M, x₀, x₁)
 
     # handle interval if fa*fb ≥ 0 (explicit, but also not needed)
     (iszero(fx₀) || iszero(fx₁)) &&
-        return ITPState(promote(x₁, x₀)..., promote(fx₁, fx₀)..., 0, ϵ2n₁₂, x₁)
+        return ITPState(promote(x₁, x₀)..., promote(fx₁, fx₀)..., 0, ϵ2n₁₂, κ₁, x₁)
     assert_bracket(fx₀, fx₁)
 
     a, b, fa, fb = x₀, x₁, fx₀, fx₁
 
-    ITPState(promote(b, a)..., promote(fb, fa)..., 0, ϵ2n₁₂, a)
+    ITPState(promote(b, a)..., promote(fb, fa)..., 0, ϵ2n₁₂, κ₁, a)
 end
 
 function update_state(M::ITP, F, o::ITPState{T,S,R}, options, l=NullTracks()) where {T,S,R}
     a, b = o.xn0, o.xn1
     fa, fb = o.fxn0, o.fxn1
     j, ϵ2n₁₂ = o.j, o.ϵ2n₁₂
-    κ₁, κ₂ = M.κ₁, M.κ₂
+    κ₁, κ₂ = o.κ₁, M.κ₂
 
     if iszero(ϵ2n₁₂)
         # we need the options to set the ϵ⋅2^n₁₂ part of r.
