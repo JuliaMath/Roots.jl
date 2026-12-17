@@ -1109,9 +1109,11 @@ julia> f(x) = iszero(x) ? NaN : sin(1/x);  # avoid sin(Inf) error
 
 julia> rts = find_zeros(f, -1, 1);
 
-julia> length(rts) # 88 zeros identified
-88
+julia> length(rts) # 110 zeros and 0.0
+111
 ```
+
+The value `0.0` is included, as the function changes sign there, though it is `NaN` at `0` and so not a zero.
 
 The function, $f(x) = (x-0.5)^3 \cdot (x-0.499)^3$, looks *too* much like
 $g(x) = x^6$ to `find_zeros` for success, as the two zeros are very nearby:
