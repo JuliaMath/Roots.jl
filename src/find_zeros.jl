@@ -248,6 +248,13 @@ really nearby points, or very flat functions, it may help to increase
 `no_pts`.
 
 
+Values are identified by a sign change or, where there is none, by a
+small residual. A sign change may occur at a discontinuity, so a
+returned value need not be a zero of `f`; e.g., `0` is identified for
+`x -> 1/x` over `(-3, 3)`. Unlike `find_zero` with its default
+non-bracketing methods, a small step coupled with a smallish residual
+is not enough to identify a zero.
+
 The tolerances are used to shrink the intervals, but not to find zeros
 within a search. For searches, bisection is guaranteed to converge
 with no specified tolerance. For the derivative free search, a
