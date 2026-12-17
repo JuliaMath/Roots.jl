@@ -125,6 +125,15 @@ end
     g4(x) = sqrt(abs(x^2 - 1)) / (x * sign(x^2 - 1))
     @test isempty(find_zeros(g4, 1.1, 2))
 
+    # a grid point where f is NaN should not hide a sign change
+    g5(x) = abs(x) / x
+    @test find_zeros(g5, -3, 3) == [0.0]
+    @test find_zeros(x -> -g5(x), -3, 3) == [0.0]
+    @test find_zeros(g5, -3, 3; no_pts=3, k=1) == [0.0] # NaN between blocks
+    @test find_zeros(x -> g5(x) * (x^2 - 2), -3, 3) ≈ [-sqrt(2), 0, sqrt(2)]
+    @test isempty(find_zeros(x -> sin(x) / x, -3, 3)) # NaN, but no sign change
+    @test isempty(find_zeros(x -> abs(x) < 1 ? NaN : sign(x), -3, 3)) # only a single NaN is skipped
+
     # solve interface
     Z = ZeroProblem(x -> prod(x - i for i in 1:5), (0, 6))
     @test solve(Z, AllZeros()) ≈ 1:5

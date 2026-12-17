@@ -49,6 +49,11 @@ function _fz!(zs, fs, sfs, f, a::T, b, fa, fb, no_pts, k::Int=4) where {T}
                 found_bisection_zero = true
                 rt = _bisection(f, x, pts[i + 1], fs[i], fs[i + 1], zero(T), zero(one(T)))
                 push!(zs, rt)
+            elseif i + 2 <= n && isnan(sfs[i + 1]) && sfs[i] * sfs[i + 2] < 0
+                # a single grid point is NaN, e.g. abs(x)/x at 0; look for a bracket across it
+                found_bisection_zero = true
+                rt = _bisection(f, x, pts[i + 2], fs[i], fs[i + 2], zero(T), zero(one(T)))
+                push!(zs, rt)
             end
         end
     end
@@ -221,6 +226,7 @@ julia> find_zeros(f, 0, 10, no_pts=21)                # too hard for default
     * if the initial interval, `(a,b)`, is too wide
     * if there are zeros  that are very nearby
     * the function is flat, e.g., `x->0`.
+    * the function is `NaN` at two or more consecutive grid points. (A sign change across a single `NaN` value, as with `x -> abs(x)/x` at `0`, is identified.)
 
 ----
 
@@ -241,6 +247,11 @@ the examples, nearby roots can be identified correctly, though for
 really nearby points, or very flat functions, it may help to increase
 `no_pts`.
 
+
+Values are identified by a sign change or, where there is none, by a
+small residual. A sign change may occur at a discontinuity, so a
+returned value need not be a zero of `f`; e.g., `0` is identified for
+`x -> 1/x` over `(-3, 3)`.
 
 The tolerances are used to shrink the intervals, but not to find zeros
 within a search. For searches, bisection is guaranteed to converge
