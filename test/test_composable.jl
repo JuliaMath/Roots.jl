@@ -37,7 +37,7 @@ using Measurements
             @test find_zero(y, 1.8f0s, order) isa typeof(1.88f0s)
         end
 
-        for M in [Roots.Bisection(), Roots.A42(), Roots.AlefeldPotraShi()]
+        for M in [Roots.Bisection(), Roots.A42(), Roots.AlefeldPotraShi(), Roots.ModAB()]
             @test find_zero(y, (1.8s, 1.9s), M) ≈ 1.886053370668014s
             @test find_zero(y, (1.8f0s, 1.9f0s), M) isa typeof(1.88f0s)
         end
@@ -69,7 +69,7 @@ using Measurements
             @test find_zero(y, 1.8f0s, order) isa typeof(1.88f0s)
         end
 
-        for M in [Roots.Bisection(), Roots.A42(), Roots.AlefeldPotraShi()]
+        for M in [Roots.Bisection(), Roots.A42(), Roots.AlefeldPotraShi(), Roots.ModAB()]
             @test find_zero(y, (1.8s, 1.9s), M) ≈ 1.886053370668014s
             @test find_zero(y, (1.8f0s, 1.9f0s), M) isa typeof(1.88f0s)
         end
@@ -100,7 +100,7 @@ using Measurements
             @test find_zero(y(x), 1.8, order) ≈ 1.8860533706680143
         end
 
-        for M in [Roots.Bisection(), Roots.A42(), Roots.AlefeldPotraShi()]
+        for M in [Roots.Bisection(), Roots.A42(), Roots.AlefeldPotraShi(), Roots.ModAB()]
             @test find_zero(y(x), (1.8, 1.9), M) ≈ 1.8860533706680143
         end
 
