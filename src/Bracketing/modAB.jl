@@ -40,7 +40,7 @@ julia> F = Cnt(f); x = find_zero(F, (a,b), Roots.ModAB()); (x, F.cnt)
 
 ## Notes
 
-* Unlike some other bracketing methods, this implementation stops on a small residual (small `f(xₙ)`, by default with only an absolute tolerance) in addition to a small bracket (small `|xₙ - xₙ₋₁|`). All of `xabstol`, `xreltol`, `abstol`, and `reltol` may be specified. The method, unlike `Bisection`, does not expect that `nextfloat(a) ≥ b` for the last identified bracketing interval `[a,b]`.
+* Unlike some other bracketing methods, this implementation stops on a small residual (small `f(xₙ)`, by default with only an absolute tolerance) in addition to a small bracket (small `|xₙ - xₙ₋₁|`). All of `xabstol`, `xreltol`, `abstol`, and `reltol` may be specified. The method, unlike `Bisection`, does not expect that `nextfloat(a) ≥ b` for the last identified bracketing interval `[a,b]`. If `xatol` and `xrtol` are both zero, it stops when `a` and `b` are adjacent floating point values.
 
 * Over `Float64`, this method should handle infinite intervals (likely falling back to the method of `Bisection`).
 
@@ -116,6 +116,16 @@ function default_tolerances(::ModAB, ::AbstractUnivariateZeroState{T,S}) where {
     maxiters = 3 * (-Int(log2(eps(one(real(T))))) + 1)
     strict = true
     (xatol, xrtol, atol, rtol, maxiters, strict)
+end
+
+# with zero `xatol` and `xrtol` the endpoints are only close if they agree, so
+# also stop when they are adjacent floating-point numbers, as Bisection does
+function assess_convergence(M::ModAB, state::AbstractUnivariateZeroState, options)
+    val, stopped = _assess_convergence(M, state, options)
+    if !stopped && options.exact == :xexact && iszero_Δx_xexact(M, state, options)
+        return (:x_converged, true)
+    end
+    return (val, stopped)
 end
 
 function update_state(

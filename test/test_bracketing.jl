@@ -486,6 +486,19 @@ end
     let x = find_zero(x -> x^2 - 2, (1.0, 2.0), Roots.ITP(); xatol=1e-30, xrtol=0.0)
         @test x ≈ sqrt(2) rtol = eps()
     end
+
+    # ITP, ModAB: with zero `xatol` and `xrtol`, stop at adjacent floating-point numbers (#572)
+    for (f, ab) in (
+        (x -> (x >= 1234.5 ? 2.0 : 0.0) - 1.0, (0.0, 1e6)),
+        (x -> 1e5 * max(x - 1000.0, 0.0) - 1.990066234815331, (0.0, 2000.0)),
+    )
+        x₀ = find_zero(f, ab, Bisection())
+        for M in (Roots.ITP(), Roots.ModAB())
+            x = find_zero(f, ab, M; xatol=0.0, xrtol=0.0)
+            @test prevfloat(x₀) ≤ x ≤ nextfloat(x₀)
+            @test f(prevfloat(x)) * f(x) < 0 || f(x) * f(nextfloat(x)) < 0
+        end
+    end
 end
 
 @testset "ModAB" begin
