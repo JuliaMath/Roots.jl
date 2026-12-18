@@ -108,7 +108,13 @@ function update_state(M::ITP, F, o::ITPState{T,S,R}, options, l=NullTracks()) wh
     if iszero(ϵ2n₁₂)
         # we need the options to set the ϵ⋅2^n₁₂ part of r.
         ϵ = max(options.xabstol, max(abs(a), abs(b)) * options.xreltol)
-        ϵ2n₁₂ = ϵ * exp2(ceil(Int, log2((b - a) / (2ϵ))) + M.n₀)
+        # n₁₂ = ⌈log₂((b-a)/2ϵ)⌉ is infinite if ϵ is zero; use the lower bound (b-a)/2
+        # of ϵ⋅2^n₁₂ then, and narrow the bracket until a and b are adjacent
+        ϵ2n₁₂ = if iszero(ϵ)
+            (b - a) / 2 * exp2(M.n₀)
+        else
+            ϵ * exp2(ceil(Int, log2((b - a) / (2ϵ))) + M.n₀)
+        end
         @reset o.ϵ2n₁₂ = ϵ2n₁₂
     end
 
