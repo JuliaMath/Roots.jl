@@ -539,3 +539,14 @@ end
         @test abs(x^2 - 2) <= 8eps(T)
     end
 end
+
+@testset "Brent guard with large finite endpoints" begin
+    s = floatmax(Float64)
+    for sign in (-1, 1)
+        r = sign * 0.545
+        f(x) = (y = x / s - r; y * abs(y))
+        ab = minmax(sign * 0.1 * s, sign * 0.99 * s)
+        x = solve(ZeroProblem(f, ab), Roots.Brent(); atol=0.0, rtol=0.0, strict=true)
+        @test x / s ≈ r rtol=4eps(Float64)
+    end
+end

@@ -53,6 +53,8 @@ function update_state(
 
     # guard step
     u, v = (3a + b) / 4, b
+    # Recompute the weighted sum if the intermediate numerator overflowed.
+    isfinite(u) || (u = 3 * (a / 4) + b / 4)
     if u > v
         u, v = v, u
     end
