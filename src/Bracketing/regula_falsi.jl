@@ -70,11 +70,12 @@ end
 function init_state(
     M::AbstractRegulaFalsiMethod,
     F,
-    x₀::S,
-    x₁::S,
-    fx₀::T,
-    fx₁::T,
-) where {S,T}
+    x₀::T,
+    x₁::T,
+    fx₀::S,
+    fx₁::S,
+) where {T,S}
+    (iszero(fx₀) || iszero(fx₁)) && return RegulaFalsiState(x₁, x₀, fx₁, fx₀, fx₀)
     assert_bracket(fx₀, fx₁)
 
     c::T = (x₀ * fx₁ - x₁ * fx₀) / (fx₁ - fx₀)
@@ -99,8 +100,8 @@ function default_tolerances(
     ::AbstractRegulaFalsiMethod,
     ::AbstractUnivariateZeroState{T,S},
 ) where {T,S}
-    xatol = eps(T)^3 * oneunit(T)
-    xrtol = eps(T) * one(T) # unitless
+    xatol = eps(one(T))^3 * oneunit(T)
+    xrtol = eps(one(T)) # unitless
     atol = 0 * oneunit(S)
     rtol = 0 * one(S)
     maxiters = 250
@@ -121,7 +122,7 @@ function update_state(
 
     c::T = (xₙ₋₁ * f̂xₙ - xₙ * f̂xₙ₋₁) / (f̂xₙ - f̂xₙ₋₁)
 
-    ϵ = abs(xₙ - xₙ₋₁) * sqrt(eps(T)) # some engineering to avoid short moves
+    ϵ = abs(xₙ - xₙ₋₁) * sqrt(eps(one(T))) # some engineering to avoid short moves
     if abs(c - xₙ) ≤ ϵ || abs(c - xₙ₋₁) ≤ ϵ
         c = xₙ₋₁/2 + xₙ/2
     end
@@ -134,9 +135,9 @@ function update_state(
     xₙ₊₁, f̂xₙ₊₁ = c, fc
 
     if sign(f̂xₙ) * sign(fc) > 0 # stuck on same side as last time, scale other side
-        ξ::S = fc / f̂xₙ     # \xi
-        ζ::S = - fc / f̂xₙ₋₁ # \zeta
-        γ::S = Fᵧ(M, ξ, ζ)
+        ξ = fc / f̂xₙ     # \xi
+        ζ = - fc / f̂xₙ₋₁ # \zeta
+        γ = Fᵧ(M, ξ, ζ)
         γ = max(zero(ξ), min(one(ξ), γ))
 
         xₙ, fxₙ = xₙ₋₁, fxₙ₋₁

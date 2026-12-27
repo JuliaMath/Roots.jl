@@ -373,6 +373,17 @@ end
         x0_ = find_zero(fn_, (0.2, 1.0), M; atol=1e-3, xatol=1e-6)
         @test abs(fn_(x0_)) <= 1e-3
     end
+
+    for M in Ms
+        # zero at an endpoint
+        @test find_zero(x -> x - 1.0, (1.0, 2.0), M) == 1.0
+        @test find_zero(x -> x - 2.0, (1.0, 2.0), M) == 2.0
+
+        # `x` and `f(x)` have different types
+        x0_ = find_zero(x -> x^2 - 2.0, (1.0f0, 2.0f0), M)
+        @test x0_ isa Float32
+        @test x0_ ≈ sqrt(2.0f0)
+    end
 end
 
 @testset "Bracketing edge cases" begin
