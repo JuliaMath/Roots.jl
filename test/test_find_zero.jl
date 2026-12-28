@@ -461,6 +461,15 @@ end
     )
         @test find_zero(f, 3, M) ≈ 1
     end
+
+    ## issue #577: the first step of `Newton` can leave the domain. When that
+    ## step crossed the zero, the hybrid method has to use the bracket rather
+    ## than stop on the out-of-domain value the step landed on.
+    g577 = x -> x <= 0 ? -Inf : log(x) + 3
+    dg577 = x -> x <= 0 ? NaN : 1 / x
+    for N in (Roots.ITP(), Roots.Bisection())
+        @test find_zero((g577, dg577), 1.0, Roots.Newton(), N) ≈ exp(-3)
+    end
 end
 
 struct _SampleCallableObject end
