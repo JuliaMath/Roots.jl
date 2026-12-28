@@ -35,6 +35,27 @@ function solve!(𝐙::ZeroProblemIterator{𝐌,𝐍};) where {𝐌,𝐍<:Abstrac
     log_method(l, M)
     log_nmethod(l, N)
 
+    # `init_state` of a non-bracketing method already takes the first step. If
+    # that step crossed the zero, hand the bracket to `N` now: `assess_convergence`
+    # would otherwise stop on the out-of-domain value the step landed on, even
+    # though the interval it spans brackets a zero.
+    if sign(state.fxn0) * sign(state.fxn1) < 0 && !is_approx_zero_f(M, state, options)
+        log_step(l, M, state)
+        !isa(l, NullTracks) && log_message(
+            l,
+            "Used bracketing method $N on  [$(min(state.xn0,state.xn1)),$(max(state.xn0,state.xn1))]",
+        )
+
+        Fₙ = Callable_Function(N, F)
+        stateₙ = init_state(N, state, Fₙ)
+        optionsₙ = init_options(N, stateₙ)
+        α = solve!(init(N, Fₙ, stateₙ, optionsₙ, l))
+
+        log_method(l, M)
+
+        return α
+    end
+
     quad_ctr = 0
     flag = :not_converged
     ctr = 0
