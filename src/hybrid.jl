@@ -35,6 +35,23 @@ function solve!(𝐙::ZeroProblemIterator{𝐌,𝐍};) where {𝐌,𝐍<:Abstrac
     log_method(l, M)
     log_nmethod(l, N)
 
+    # The initial step may already identify a bracketing interval. Check before
+    # assessing convergence of M, as that stops if fxn1 is infinite (#577)
+    if sign(state.fxn0) * sign(state.fxn1) < 0 && !is_approx_zero_f(M, state, options)
+        a, b = state.xn0, state.xn1
+        !isa(l, NullTracks) &&
+            log_message(l, "Used bracketing method $N on  [$(min(a,b)),$(max(a,b))]")
+
+        Fₙ = Callable_Function(N, F)
+        stateₙ = init_state(N, state, Fₙ) # save function calls by using state values
+        optionsₙ = init_options(N, stateₙ)
+        α = solve!(init(N, Fₙ, stateₙ, optionsₙ, l))
+
+        log_method(l, M)
+
+        return α
+    end
+
     quad_ctr = 0
     flag = :not_converged
     ctr = 0
