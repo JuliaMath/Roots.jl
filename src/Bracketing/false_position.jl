@@ -49,7 +49,7 @@ function update_state(
     f̂a = o.f̂xn0 # scaled f(a), used only to interpolate
     lambda = fb / (fb - f̂a)
 
-    ϵ = √eps(T) * abs(b-a) # some engineering to avoid short moves; still fails on some
+    ϵ = √eps(one(T)) * abs(b-a) / oneunit(T) # some engineering to avoid short moves; still fails on some
     ϵ ≤ lambda ≤ 1 - ϵ || (lambda = 1 / 2)
     x::T = b - lambda * (b - a)
     fx::S = fs(x)
