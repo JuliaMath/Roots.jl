@@ -219,3 +219,21 @@ end
     f, fp, fpp = x -> Float32(sin(x)), x -> Float32(cos(x)), x -> -Float32(sin(x))
     @test find_zero((f, fp, fpp), 3.0, Roots.Thukral2B()) ≈ π atol = 1e-6
 end
+
+@testset "hybrid: zero bracketed by the initial step (#577)" begin
+    # first Newton step goes from x = 1 (g(1) = 3) to x = -2 (g(-2) = -Inf)
+    g(x) = x <= 0 ? -Inf : log(x) + 3
+    dg(x) = x <= 0 ? NaN : 1 / x
+    for N in (Roots.ITP(), Roots.Bisection())
+        @test find_zero((g, dg), 1.0, Roots.Newton(), N) ≈ exp(-3)
+        @test find_zero((x -> -g(x), x -> -dg(x)), 1.0, Roots.Newton(), N) ≈ exp(-3)
+    end
+
+    # with finite values, the bracket is used without another Newton step; the
+    # derivative is only evaluated at the two points of the initial state
+    xs = Float64[]
+    h(x) = atan(x - 1)
+    dh(x) = (push!(xs, x); 1 / (1 + (x - 1)^2))
+    @test find_zero((h, dh), 3.0, Roots.Newton(), Roots.ITP()) ≈ 1
+    @test length(xs) == 2
+end
